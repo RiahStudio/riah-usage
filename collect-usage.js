@@ -15,6 +15,8 @@ const { spawnSync, execFile } = require('child_process');
 const { parseGrokBilling } = require('./lib/parse-grok-billing');
 const { parseSandWeeklyUsage } = require('./lib/parse-sand-usage');
 const { prettyPlan, planPrice, inferGrokPlan } = require('./lib/plan-labels');
+const { imageLimitForCard } = require('./lib/codex-image-limit');
+const { pullAntigravity, findAgy } = require('./lib/pull-antigravity');
 
 const ROOT = __dirname;
 const OUT_JS = path.join(ROOT, 'usage-data.js');
@@ -158,19 +160,49 @@ function pyPullAsync(scriptName) {
   });
 }
 
+// Google AI Pro limits from the Antigravity CLI's own `/usage` command
+// (lib/pull-antigravity.js). Read once per collect, in prefetchPulls().
+let AGY = null;
+const AGY_BACKOFF = path.join(ROOT, 'scratch', 'agy-backoff.json');
+
+async function prefetchAntigravity() {
+  // A past run found agy no longer knows `/usage` (it would have gone to a
+  // model as a prompt). Stay off it for a day rather than spend calls.
+  const b = readJson(AGY_BACKOFF);
+  if (b && Date.parse(b.until) > Date.now()) {
+    AGY = { ok: false, error: 'agy_backoff' };
+    return AGY;
+  }
+  AGY = await pullAntigravity({ logDir: path.join(ROOT, 'scratch') });
+  if (AGY.error === 'agy_usage_command_missing') {
+    try {
+      fs.writeFileSync(
+        AGY_BACKOFF,
+        JSON.stringify({ until: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), why: AGY.error }),
+        'utf8'
+      );
+    } catch {}
+  }
+  return AGY;
+}
+
 /**
  * Run the Python readers side by side (three at a time -- this machine is
  * also somebody's desktop) instead of one after another. Sequential, a collect
  * took ~52s, which put a floor under how fresh the numbers could ever be.
- * The slow Gemini browser fallback only runs if the Gemini CLI login fails,
- * exactly as pullGemini() decides.
+ * Gemini tries Antigravity first; the old Gemini CLI and the slow browser
+ * fallback only run if it fails, exactly as pullGemini() decides.
  */
 async function prefetchPulls() {
   pythonCmd(); // resolve the interpreter once, before anything runs beside it
   const tasks = [
     async () => {
+      if ((await prefetchAntigravity())?.ok) return;
       const cli = await pyPullAsync('pull-gemini-cli.py');
-      if (!cli?.ok) await pyPullAsync('pull-gemini.py');
+      // Avoid spawning browser cookie-scraping every 3 min unless explicitly enabled.
+      if (!cli?.ok && process.env.RIAH_USAGE_GEMINI_BROWSER === '1') {
+        await pyPullAsync('pull-gemini.py');
+      }
     },
     () => pyPullAsync('pull-cursor.py'),
     () => pyPullAsync('pull-kimi.py'),
@@ -466,6 +498,13 @@ function plainReason(name, raw) {
   if (s.includes('refresh') || s.includes('401') || s.includes('403') || s.includes('expired')) {
     return 'Sign-in expired.';
   }
+  if (s === 'no_db') {
+    // Cursor's login file is gone: the app isn't on this PC. Refresh can't fix that.
+    return "Can't find Cursor on this computer.";
+  }
+  if (s.includes('agy_usage_command_missing') || s.includes('agy_backoff')) {
+    return 'Antigravity changed how it reports usage. Checking again tomorrow.';
+  }
   if (s.includes('not_google_login')) {
     return 'Set to an API key, not a Google sign-in.';
   }
@@ -504,11 +543,21 @@ function pullClaude() {
     }
     return null;
   }
-  return provider('Claude', j.meters, j.href, j.plan, null);
+  // The plan in Claude Code's sign-in file is frozen at login: an Android
+  // upgrade to Ultra (2026-11) still read "Max 5×". A local pin wins.
+  const plan = readPlanOverrides().Claude || j.plan;
+  return provider('Claude', j.meters, j.href, plan, null);
 }
 
 function pullGemini() {
-  // Preferred path: the Gemini CLI's own Google login, already on disk. Same
+  // First choice since 2026-11-29: Antigravity's own `/usage`, which is where
+  // Google moved individual Gemini quota. It does not report the plan tier, so
+  // a local pin (scratch/plan-overrides.json) names it.
+  if (AGY?.ok) {
+    return provider('Gemini', AGY.meters, AGY.href, readPlanOverrides().Gemini || null, null);
+  }
+  if (AGY?.error) lastError.Gemini = AGY.error;
+  // Older path: the Gemini CLI's own Google login, already on disk. Same
   // shape as Claude/Codex/Grok/Copilot -- no browser, no cookies, nothing left
   // open. Reports Code Assist quota.
   const cli = pyPull('pull-gemini-cli.py');
@@ -525,6 +574,9 @@ function pullGemini() {
   // does not want the CLI, but it is the weaker of the two.
   const j = pyPull('pull-gemini.py');
   if (!j?.ok) {
+    // Antigravity is installed but missed this round: keep the last reading
+    // (marked stale) instead of sending people to the old browser sync.
+    if (AGY && AGY.error !== 'no_agy') return null;
     const err = String(j?.error || '');
     const cliErr = String(cli?.error || '');
     // If the CLI simply is not signed in, say THAT -- it is the fix we want
@@ -834,9 +886,9 @@ function authHints() {
     ),
     Grok: !!(grokEntry && (grokEntry.key || grokEntry.access_token)),
     'Grok Bot': false,
-    // Gemini: the Gemini CLI's Google login, same as the others -- a real
-    // on-disk hint at last, instead of the old "we cannot tell" false.
-    Gemini: fs.existsSync(
+    // Gemini: the Antigravity CLI (where Google moved individual quota), or
+    // the old Gemini CLI's Google login file.
+    Gemini: !!findAgy() || fs.existsSync(
       path.join(os.homedir(), '.gemini', 'oauth_creds.json')
     ),
     // Copilot: filled from pull-copilot.py when a GitHub/Copilot token is on disk
@@ -936,9 +988,20 @@ async function main() {
   const prevData = CLAUDE_ONLY ? readPreviousData() : null;
   if (CLAUDE_ONLY && !prevData) return; // nothing to carry over yet; the full collect will run
   if (!(await canReachInternet())) return writeOffline(prevByName);
+  let hiddenSet = new Set();
+  try {
+    const hiddenPath = path.join(ROOT, 'scratch', 'hidden.json');
+    if (fs.existsSync(hiddenPath)) {
+      const raw = JSON.parse(fs.readFileSync(hiddenPath, 'utf8'));
+      if (Array.isArray(raw)) {
+        for (const n of raw) if (typeof n === 'string') hiddenSet.add(n.toLowerCase());
+      }
+    }
+  } catch {}
+  const skipGrok = process.env.RIAH_USAGE_DISABLE_GROK === '1' || hiddenSet.has('grok');
   const [codex, grok] = CLAUDE_ONLY
     ? [null, null]
-    : await Promise.all([pullCodex(), pullGrok(), prefetchPulls()]);
+    : await Promise.all([pullCodex(), skipGrok ? Promise.resolve(null) : pullGrok(), prefetchPulls()]);
   const claude = pullClaude();
   const gemini = CLAUDE_ONLY ? null : pullGemini();
   const copilotRaw = CLAUDE_ONLY ? null : pyPull('pull-copilot.py');
@@ -991,6 +1054,14 @@ async function main() {
     keepProvider('Copilot', copilot, prevByName),
     keepProvider('Gemini', gemini, prevByName),
   ].filter(Boolean);
+  // Codex images have their own 24h window that no usage endpoint reports; the
+  // last refusal seen in a Codex log is the best we know (lib/codex-image-limit.js).
+  const codexCard = providers.find((p) => p.shortName === 'Codex');
+  if (codexCard) {
+    const img = imageLimitForCard();
+    if (img) codexCard.imageLimit = img;
+    else delete codexCard.imageLimit;
+  }
   const live = new Set(providers.map((p) => p.shortName));
   const hints = authHints();
   if (cursorRaw?.ok) hints.Cursor = true;
@@ -1018,7 +1089,7 @@ async function main() {
     Codex: 'Run `codex login` in a terminal.',
     Grok: 'Run `grok login` in a terminal.',
     'Grok Bot': 'Open Cursor or Grok Bot and sign in with the same account.',
-    Gemini: 'In the desk: Connect → Gemini → Sync Gemini.',
+    Gemini: 'Install the Antigravity CLI (`agy`) and sign in with your Google account.',
     Copilot: 'Sign in to Copilot in your editor, or run `gh auth login`.',
     Kimi: 'Run `kimi login` in a terminal.',
   };
@@ -1045,7 +1116,7 @@ async function main() {
           name === 'Claude' && String(lastError.Claude || '').includes('http_429')
             ? 'Retrying automatically when Claude allows another check.'
             : name === 'Gemini'
-            ? 'Google retired Gemini Code Assist for personal accounts, so this one may not report at all.'
+            ? 'Run `agy` once and sign in again. Riah Usage reads its limits from there.'
             : name === 'Kimi' && String(lastError.Kimi || '').includes('no_subscription')
             ? 'The login works — meters need an active Kimi for Coding plan (kimi.com/code).'
             : name === 'Grok Bot'
@@ -1137,8 +1208,11 @@ async function main() {
     // — a dangling colon reads as broken. Say what it's actually waiting for.
     // A kept-back card says why, so the log shows which read missed.
     const keptBit = p.stale ? ` (last reading kept: ${lastError[p.shortName] || 'no answer'})` : '';
+    const imgBit = p.imageLimit
+      ? ` · Images ${p.imageLimit.limited ? `limit hit, resets ${p.imageLimit.resetsAt}` : 'no limit hit'}`
+      : '';
     console.log(
-      `${p.shortName}${planBit}: ${bits || p.reconnectHint || p.staleReason || 'no meters yet'}${keptBit}`
+      `${p.shortName}${planBit}: ${bits || p.reconnectHint || p.staleReason || 'no meters yet'}${imgBit}${keptBit}`
     );
   }
   const offline = connections.filter((c) => !c.connected).map((c) => c.id);

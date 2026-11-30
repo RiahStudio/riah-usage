@@ -71,6 +71,10 @@ check(
     { override: 'SuperGrok Heavy' }
   ) === 'SuperGrok Plus'
 );
+check(
+  'Claude Ultra pin shows Ultra with no guessed price',
+  prettyPlan('Ultra', 'Claude') === 'Ultra' && planPrice('Claude', 'Ultra', null) === null
+);
 
 if (failures) {
   console.log(`\n${failures} failed`);

@@ -90,11 +90,20 @@ function watchClaudeOnce() {
       cwd: ROOT,
       windowsHide: true,
     });
-    child.stderr.on('data', (d) => process.stderr.write(d));
+    let finished = false;
     const done = (ok) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
       claudeWatching = false;
       resolve(ok);
     };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch (_) {}
+      console.error('watchClaudeOnce timed out after 90s');
+      done(false);
+    }, 90 * 1000);
+    child.stderr.on('data', (d) => process.stderr.write(d));
     child.on('close', (code) => done(code === 0));
     child.on('error', () => done(false));
   });
@@ -141,28 +150,30 @@ function collect() {
         windowsHide: true,
       });
       let out = '';
+      let finished = false;
+      const finish = (ok, errMsg) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        collecting = false;
+        collectRun = null;
+        lastCollectAt = new Date().toISOString();
+        lastCollectOk = ok;
+        scheduleNextCollect();
+        if (errMsg) console.error(errMsg);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch (_) {}
+        finish(false, 'Collect timed out after 180s');
+      }, 180 * 1000);
       child.stdout.on('data', (d) => {
         out += d;
         process.stdout.write(d);
       });
       child.stderr.on('data', (d) => process.stderr.write(d));
-      child.on('close', (code) => {
-        collecting = false;
-        collectRun = null;
-        lastCollectAt = new Date().toISOString();
-        lastCollectOk = code === 0;
-        scheduleNextCollect();
-        if (code !== 0) console.error('Collect exited', code);
-        resolve(code === 0);
-      });
-      child.on('error', (err) => {
-        collecting = false;
-        collectRun = null;
-        lastCollectOk = false;
-        scheduleNextCollect();
-        console.error(err);
-        resolve(false);
-      });
+      child.on('close', (code) => finish(code === 0, code !== 0 ? `Collect exited ${code}` : null));
+      child.on('error', (err) => finish(false, err));
     }
   });
   return collectRun;

@@ -23,7 +23,7 @@ Drag cards to put the AIs you care about first. Order sticks in your browser. No
   - Codex → Codex CLI signed in
   - Grok → Grok Build CLI signed in
   - Grok Bot → Cursor or Grok Bot signed in (same Cursor account)
-  - Gemini → Sync Gemini (one click; sign into Google only if asked)
+  - Gemini → the Antigravity CLI (`agy`) signed in with your Google AI account. Without it, Sync Gemini (one click; sign into Google only if asked) still works.
 
 No accounts with us. No API keys pasted into Riah Usage. No terminal left open while it runs.
 
@@ -78,7 +78,7 @@ and the link disappears.
 | AI | Meters |
 |----|--------|
 | Claude | 5-hour · Weekly · Fable (and other scoped windows) |
-| Gemini | Current usage · Weekly limit |
+| Gemini | 5-hour · Weekly (Google AI plan limits, via Antigravity) |
 | Cursor | Plan · Auto · API |
 | Codex | Weekly (+ 5-hour when ChatGPT returns it) |
 | Grok | Weekly · product splits |

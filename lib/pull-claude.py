@@ -3,7 +3,8 @@
 Pull Claude usage: 5-hour, weekly, Fable, Sonnet/Opus scoped windows.
 Prefers Riah Usage's own login (see pull_own), which it renews itself.
 Without one, borrows Claude Code's login in ~/.claude READ-ONLY -- never
-renews it, never writes it -- so it can't sign Claude Code out.
+writes it. When its short-lived key has lapsed, asks Claude Code to renew
+it the way Claude Code always does (see renew_borrowed).
 If neither works, reads the Claude.ai session already in Firefox.
 Never prints tokens.
 """
@@ -11,6 +12,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -23,6 +26,10 @@ CRED = os.path.join(HOME, ".claude", ".credentials.json")
 # the repo on purpose: it holds tokens.
 OWN_DIR = os.environ.get("RIAH_USAGE_CLAUDE_DIR") or os.path.join(HOME, ".riah-usage", "claude")
 OWN_CRED = os.path.join(OWN_DIR, ".credentials.json")
+# Fingerprint of an own refresh token Claude refused for good, so we stop
+# asking Claude's sign-in server about it every minute. A Re-sign in brings a
+# new token, which doesn't match, so it's tried again.
+OWN_DEAD = os.path.join(OWN_DIR, "dead-login.json")
 CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
@@ -34,6 +41,9 @@ TAP_FRESH_S = 20 * 60
 # Last good usage-endpoint answer, for the scoped meters (Fable, Sonnet...)
 # the status line doesn't carry.
 RAW_CACHE = os.path.join(SCRATCH, "claude-usage-raw.json")
+# Last time we asked Claude Code to renew its own login (renew_borrowed).
+RENEW_FILE = os.path.join(SCRATCH, "claude-code-renew.json")
+RENEW_GAP_S = 10 * 60
 # The desk's watcher asks every minute (Captain, 2026-10-19: "useless unless
 # it's updated every minute or so"). Anthropic can still answer 429 with an
 # hour's Retry-After, so the gap tunes itself: one read a minute normally, one
@@ -50,10 +60,9 @@ WEB_USAGE_UA = (
 
 
 def load_cred():
-    if not os.path.exists(CRED):
-        return None
-    with open(CRED, "r", encoding="utf-8") as f:
-        return json.load(f)
+    # Claude Code may be mid-save; a half-written file is "no login this
+    # minute", not a crashed reader.
+    return read_json(CRED)
 
 
 def oauth_block(cred):
@@ -95,8 +104,22 @@ def refresh(oauth):
             "User-Agent": "claude-code/2.0.32",
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as r:
-        tok = json.loads(r.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            tok = json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        # invalid_grant = the refresh token is dead for good; retrying never
+        # helps, only a fresh sign-in does. It used to surface as "http_400",
+        # which the card called "Lost the connection." and Refresh looked
+        # broken for days (2026-11-20).
+        if e.code in (400, 401):
+            try:
+                body = json.loads(e.read().decode() or "{}")
+            except Exception:
+                body = {}
+            if isinstance(body, dict) and body.get("error") == "invalid_grant":
+                raise LoginExpired()
+        raise
     access = tok.get("access_token")
     if not access:
         return None
@@ -157,7 +180,15 @@ def renew_own(failed=None):
         current = fresh_token(oauth)
         if current and current != failed:
             return current, oauth  # another reader renewed it moments ago
-        token = refresh(oauth)
+        rt = oauth.get("refreshToken") or oauth.get("refresh_token") or ""
+        if rt and (read_json(OWN_DEAD) or {}).get("tok") == token_tag(rt):
+            raise LoginExpired()
+        try:
+            token = refresh(oauth)
+        except LoginExpired:
+            if rt:
+                write_json(OWN_DEAD, {"tok": token_tag(rt), "at": time.time()})
+            raise
         if token:
             cred["claudeAiOauth"] = oauth
             save_own_cred(cred)
@@ -208,12 +239,73 @@ def pull_own():
             if not token:
                 return None, f"http_{e.code}"
             return fetch_usage(token, throttle=False), oauth
+    except LoginExpired:
+        return None, "login_expired"
     except urllib.error.HTTPError as e:
         return None, f"http_{e.code}"
     except ClaudeBackoff:
         return None, "http_429"
     except Exception as e:
         return None, type(e).__name__
+
+
+def claude_exe():
+    override = os.environ.get("RIAH_USAGE_CLAUDE_EXE")
+    if override is not None:
+        return override or None  # "" turns renewing off (tests)
+    exe = os.path.join(HOME, ".local", "bin", "claude.exe" if os.name == "nt" else "claude")
+    return exe if os.path.exists(exe) else shutil.which("claude")
+
+
+def renew_borrowed():
+    """
+    Ask Claude Code to renew its own login. Returns True if it was asked.
+
+    Claude logins hard-expire about four weeks after sign-in (`claude auth
+    status` shows loginExpiresAt), so our own login dies every month and the
+    card leaned on Claude Code's. But the Claude desktop app doesn't keep
+    ~/.claude fresh: only the terminal `claude` does, so its 8-hour key sat
+    lapsed and the card said "old" all evening; Refresh couldn't help
+    (Captain, 2026-11-23). `claude auth status` renews it exactly the way any
+    new Claude Code window does -- Claude Code's own lock, Claude Code's own
+    save -- and makes no model call, so it costs no usage. We still never
+    write ~/.claude ourselves (the 2026-10-19 sign-out came from that).
+    """
+    last = read_json(RENEW_FILE) or {}
+    try:
+        if time.time() - float(last.get("at", 0)) < RENEW_GAP_S:
+            return False
+    except (ValueError, TypeError):
+        pass
+    exe = claude_exe()
+    if not exe:
+        return False
+    write_json(RENEW_FILE, {"at": time.time()})
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        not in (
+            "CLAUDE_CONFIG_DIR",
+            "ANTHROPIC_BASE_URL",
+            "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN",
+            "CLAUDE_CODE_OAUTH_TOKEN",
+        )
+    }
+    try:
+        subprocess.run(
+            [exe, "auth", "status", "--json"],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        return False
+    return True
 
 
 def fetch_usage_from_browser():
@@ -327,6 +419,10 @@ def fetch_usage(token, throttle=True):
 
 class ClaudeBackoff(Exception):
     """The usage endpoint asked us to wait (or we read it moments ago); do not repeat the request."""
+
+
+class LoginExpired(Exception):
+    """Claude refused the refresh token (invalid_grant). Only Re-sign in fixes it."""
 
 
 def read_json(path):
@@ -535,9 +631,13 @@ def main():
     # Borrow Claude Code's login, read-only.
     cred = load_cred()
     oauth = oauth_block(cred)
+    token = fresh_token(oauth) if oauth else None
+    if oauth and not token and renew_borrowed():
+        cred = load_cred()
+        oauth = oauth_block(cred)
+        token = fresh_token(oauth) if oauth else None
     husk = (cred or {}).get("claudeAiOauth") if isinstance(cred, dict) else None
     husk = husk if isinstance(husk, dict) else {}
-    token = fresh_token(oauth) if oauth else None
     shared_error = None
     if token:
         try:
@@ -568,8 +668,8 @@ def main():
     if shared_error:
         return fail(shared_error)
     if oauth:
-        # Claude Code is still signed in; its short-lived key just lapsed and
-        # renewing it is Claude Code's job, not ours. Keep the last reading.
+        # Claude Code is still signed in, but its short-lived key lapsed and
+        # Claude Code didn't renew it when asked. Keep the last reading.
         return fail("borrowed_login_idle")
     return fail("no_claude_code_oauth")
 

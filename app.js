@@ -74,19 +74,22 @@
       return [];
     }
   }
-  // Snapshot (tray + last collect) can un-hide a card the page still has
-  // unchecked from an older visit. Drop names the snapshot no longer lists;
-  // never add hides from a stale file (Connect POSTs those live).
+  // The desk's hidden list (scratch/hidden.json, carried in the snapshot) is
+  // the one truth for every browser and the tray. A browser only ever mirrors
+  // it. It used to keep its own older copy and push that back on load, so
+  // opening the board in another browser brought back Grok and Grok Bot that
+  // Captain had turned off (2026-11-20). Right after a checkbox here, the file
+  // may not have caught up yet, so give our own click a minute to land.
+  var lastLocalHideAt = 0;
   function adoptSnapshotHidden(data) {
     if (!data || !Array.isArray(data.hidden)) return;
-    var file = data.hidden.map(String);
-    var ls = loadHidden();
-    var next = ls.length ? ls.filter(function (n) { return file.indexOf(n) !== -1; }) : file.slice();
+    if (Date.now() - lastLocalHideAt < 60000) return;
     try {
-      localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(data.hidden.map(String)));
     } catch (e) {}
   }
   function saveHidden(names) {
+    lastLocalHideAt = Date.now();
     try {
       localStorage.setItem(HIDDEN_KEY, JSON.stringify(names));
     } catch (e) {}
@@ -914,6 +917,22 @@
     );
   }
 
+  // Codex images have their own window that no usage API reports. The desk keeps
+  // the last "limit reached" it saw (lib/codex-image-limit.js). Drawn exactly like
+  // a meter cell: 100% until its reset time, then 0%. Judged here against the
+  // clock, not the snapshot's `limited`, so an old snapshot never shows a stale lock.
+  function imageCell(img) {
+    if (!img || !img.resetsAt) return '';
+    var t = Date.parse(img.resetsAt);
+    if (!t) return '';
+    var limited = t > Date.now();
+    var pct = limited ? 100 : 0;
+    return '<div class="ru-meter"><div class="lab">Images</div><div class="num ' + tone(pct) + '">' +
+      pct + '%</div>' +
+      (limited ? '<div class="reset">' + esc(formatResetClock(img.resetsAt)) + '</div>' : '') +
+      '</div>';
+  }
+
   function renderBoard(data) {
     var rows = sortBySaved(data.providers || []).filter(function (p) {
       return !isHidden(p.shortName);
@@ -976,7 +995,7 @@
                 '</div>'
               );
             })
-            .join('');
+            .join('') + imageCell(p.imageLimit);
           var barT = hottest(p.meters);
           var barW = Math.max.apply(
             null,
@@ -1027,6 +1046,12 @@
         e.preventDefault();
         e.stopPropagation();
         if (didDrag) return;
+        if (phoneMode) {
+          // The sign-in runs on the PC; the phone board's site has no
+          // /api/relogin, so this tap used to just flip back (2026-11-20).
+          btn.textContent = 'Sign in from the board on your PC.';
+          return;
+        }
         var id = btn.getAttribute('data-fix');
         var was = btn.textContent;
         btn.disabled = true;
@@ -1171,13 +1196,9 @@
     isHttp && !!(window.USAGE_DATA && (window.USAGE_DATA.providers || []).length)
   );
 
-  // Push whatever the page already has saved, so a prior uncheck reaches the
-  // tray without needing to re-toggle the box.
-  if (isHttp) {
-    try {
-      saveHidden(loadHidden());
-    } catch (e) {}
-  }
+  // No push on load: only a checkbox click changes the desk's hidden list.
+  // Pushing this browser's saved copy here is what overwrote Captain's
+  // choices whenever another browser opened the board (2026-11-20).
 
   if (isHttp) {
     var pollMs = Number(cfg.pollMs) || 15000;

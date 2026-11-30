@@ -308,6 +308,26 @@ function Format-FiveHourClock([string]$iso) {
   return $d.ToString('h:mm tt').ToLowerInvariant().Replace(' ', '')
 }
 
+# Codex images have their own 24h window that no usage endpoint reports. The
+# collector hangs the last refusal seen in a Codex log on the Codex card as
+# imageLimit (lib/codex-image-limit.js); it draws as one extra "Images" row.
+function Get-ImageRows($p) {
+  try { if ($p.imageLimit -and $p.imageLimit.resetsAt) { return 1 } } catch {}
+  return 0
+}
+
+# $null when the window is clear, else the reset clock "8:07pm" ("Tue 8:07pm"
+# when it is not today) -- drawn quiet beside the percent, like the 5h clock.
+function Format-ImageReset([string]$iso) {
+  if (-not $iso) { return $null }
+  try { $d = [DateTimeOffset]::Parse($iso).ToLocalTime().DateTime } catch { return $null }
+  $now = Get-Date
+  if ($d -le $now) { return $null }
+  $t = $d.ToString('h:mm tt').ToLowerInvariant().Replace(' ', '')
+  if ($d.Date -ne $now.Date) { $t = $d.ToString('ddd') + ' ' + $t }
+  return $t
+}
+
 function Get-Providers {
   if (-not $script:Data -or -not $script:Data.providers) { return ,@() }
   # Honour "Shown on the board" -- unchecked names live in data.hidden (synced
@@ -615,6 +635,7 @@ function Measure-ContentHeight {
   foreach ($p in $prov) {
     $meters = @(); if ($p.meters) { $meters = @($p.meters) }
     $meterRows = if ($meters.Count -eq 0) { 1 } else { $meters.Count }
+    $meterRows += (Get-ImageRows $p)
     $h += $CARD_PAD + $NAME_H + ($METER_H * $meterRows) + $CARD_PAD + $GAP
   }
   $h += $FOOT_H + $PAD
@@ -752,16 +773,33 @@ function Get-NotifyPrivate([string[]]$names) {
   return $null
 }
 
-function Get-IconRectRaw {
+$script:CachedIconRectRaw = $null
+$script:CachedTrayRect = $null
+$script:CachedIconRectAt = [datetime]::MinValue
+$script:CachedNotifyId = $null
+$script:CachedNotifyWin = $null
+
+function Get-IconRectRaw([switch]$Force) {
   # The TRUE icon box from Windows, unpadded. Placement uses this one; the
   # padded version below is only for forgiving hover hit-testing.
+  # Cached for 10s unless -Force is passed so idle hover polling never spams
+  # Reflection + Shell_NotifyIconGetRect IPCs (CPU fix, 2026-11-30).
   if (-not $script:HasNative) { return $null }
+  if (-not $Force -and $null -ne $script:CachedIconRectRaw) {
+    if (((Get-Date) - $script:CachedIconRectAt).TotalSeconds -lt 10) {
+      return $script:CachedIconRectRaw
+    }
+  }
   try {
-    $idObj = Get-NotifyPrivate @('id', 'Id')
-    $win = Get-NotifyPrivate @('window', 'Window')
-    if ($null -eq $idObj -or -not $win) { return $null }
-    $id = [uint32]$idObj
-    $hwnd = $win.Handle
+    if ($null -eq $script:CachedNotifyId) {
+      $script:CachedNotifyId = Get-NotifyPrivate @('id', 'Id')
+    }
+    if ($null -eq $script:CachedNotifyWin) {
+      $script:CachedNotifyWin = Get-NotifyPrivate @('window', 'Window')
+    }
+    if ($null -eq $script:CachedNotifyId -or -not $script:CachedNotifyWin) { return $null }
+    $id = [uint32]$script:CachedNotifyId
+    $hwnd = $script:CachedNotifyWin.Handle
     if ($hwnd -eq [IntPtr]::Zero) { return $null }
     $nid = New-Object 'RiahTray.Native+NOTIFYICONIDENTIFIER'
     $nid.cbSize = [uint32][System.Runtime.InteropServices.Marshal]::SizeOf($nid)
@@ -770,35 +808,41 @@ function Get-IconRectRaw {
     $nid.guidItem = [guid]::Empty
     $rc = New-Object 'RiahTray.Native+RECT'
     $hr = [RiahTray.Native]::Shell_NotifyIconGetRect([ref]$nid, [ref]$rc)
-    if ($hr -ne 0) { return $null }
+    if ($hr -ne 0) {
+      $script:CachedIconRectRaw = $null
+      $script:CachedTrayRect = $null
+      $script:CachedIconRectAt = Get-Date
+      return $null
+    }
     # Reject empty / absurd rects (common when icon is collapsed into overflow)
     $rw = $rc.Right - $rc.Left
     $rh = $rc.Bottom - $rc.Top
-    if ($rw -lt 4 -or $rh -lt 4 -or $rw -gt 160 -or $rh -gt 160) { return $null }
-    return New-Object System.Drawing.Rectangle($rc.Left, $rc.Top, $rw, $rh)
+    if ($rw -lt 4 -or $rh -lt 4 -or $rw -gt 160 -or $rh -gt 160) {
+      $script:CachedIconRectRaw = $null
+      $script:CachedTrayRect = $null
+      $script:CachedIconRectAt = Get-Date
+      return $null
+    }
+    $rect = New-Object System.Drawing.Rectangle($rc.Left, $rc.Top, $rw, $rh)
+    $script:CachedIconRectRaw = $rect
+    $script:CachedTrayRect = New-Object System.Drawing.Rectangle(
+      ($rect.Left - 8), ($rect.Top - 2),
+      ($rect.Width + 16), ($rect.Height + 10)
+    )
+    $script:CachedIconRectAt = Get-Date
+    return $rect
   } catch {
     return $null
   }
 }
 
 function Get-TrayIconRect {
-  # Padded hover target so the pointer does not have to be pixel-perfect --
-  # but ASYMMETRIC, and the top pad is the whole point.
-  #
-  # It used to pad 18px on every side. Above the tray icon is where Windows
-  # opens the "more icons" overflow panel, so that upward padding sat right on
-  # top of the flyout's bottom row: reaching for any hidden icon down there
-  # opened the meters box instead. Sideways forgiveness is free; upward
-  # forgiveness costs you the overflow panel. (Captain, 2026-07-20)
-  $r = Get-IconRectRaw
-  if ($null -eq $r) { return $null }
-  $padX = 8
-  $padTop = 2
-  $padBottom = 8
-  return New-Object System.Drawing.Rectangle(
-    ($r.Left - $padX), ($r.Top - $padTop),
-    ($r.Width + 2 * $padX), ($r.Height + $padTop + $padBottom)
-  )
+  # Padded hover target (cached alongside Get-IconRectRaw to avoid per-tick allocations).
+  if ($null -ne $script:CachedTrayRect -and (((Get-Date) - $script:CachedIconRectAt).TotalSeconds -lt 10)) {
+    return $script:CachedTrayRect
+  }
+  $null = Get-IconRectRaw
+  return $script:CachedTrayRect
 }
 
 function Test-OverTrayIcon([System.Drawing.Point]$pos) {
@@ -1186,6 +1230,7 @@ $popup.add_Paint({
         $meters = @()
         if ($p.meters) { $meters = @($p.meters) }
         $meterRows = if ($meters.Count -eq 0) { 1 } else { $meters.Count }
+        $meterRows += (Get-ImageRows $p)
         $cardH = $CARD_PAD + $NAME_H + ($METER_H * $meterRows) + $CARD_PAD
 
         # Desk-style raised card
@@ -1266,6 +1311,39 @@ $popup.add_Paint({
             $pctBrush.Dispose()
             $cy += $METER_H
           }
+        }
+
+        # Images row: drawn exactly like a meter row -- label / 2px bar / percent,
+        # with the reset clock quiet beside the percent like the 5h row. Last
+        # seen, not live: 100% until the reset, then 0% on an empty track.
+        if ((Get-ImageRows $p) -gt 0) {
+          $clock = Format-ImageReset ([string]$p.imageLimit.resetsAt)
+          $pct = 0
+          if ($clock) { $pct = 100 }
+          [void]$g.DrawString('Images', $F.Meta, $bDim, ($innerL + 6), $cy)
+          $pctText = ('{0}%' -f $pct)
+          $pctBrush = New-Object System.Drawing.SolidBrush((Get-PctColor $pct))
+          $psz = $g.MeasureString($pctText, $F.Meter)
+          $pctX = [int]($innerR - 6 - $psz.Width)
+          $clockW = 0
+          if ($clock) {
+            $csz = $g.MeasureString($clock, $F.Meta)
+            $clockW = [int]$csz.Width + 4
+            [void]$g.DrawString($clock, $F.Meta, $bFaint, [int]($pctX - $clockW), ($cy + 1))
+          }
+          [void]$g.DrawString($pctText, $F.Meter, $pctBrush, $pctX, $cy)
+          $barX = $innerL + 6 + $LABEL_W
+          $barW = [int]($pctX - $clockW - $barX - 6)
+          if ($barW -lt 28) { $barW = 28 }
+          $barY = $cy + [int](($METER_H - $BAR_H) / 2) + 1
+          $track = New-Object System.Drawing.SolidBrush($C.Track)
+          [void]$g.FillRectangle($track, $barX, $barY, $barW, $BAR_H)
+          $track.Dispose()
+          if ($pct -gt 0) {
+            [void]$g.FillRectangle($pctBrush, $barX, $barY, $barW, $BAR_H)
+          }
+          $pctBrush.Dispose()
+          $cy += $METER_H
         }
         $y += $cardH + $GAP
       }
@@ -1363,6 +1441,7 @@ $notify.add_MouseUp({
 $notify.add_MouseMove({
   param($s, $e)
   Clear-TrayTip
+  if ($hoverTimer -and $hoverTimer.Interval -ne 50) { $hoverTimer.Interval = 50 }
   if (-not $script:LoggedMouseMove) {
     Write-TrayLog 'mousemove_ok'
     $script:LoggedMouseMove = $true
@@ -1388,16 +1467,45 @@ $notify.add_MouseDown({
 $notify.add_BalloonTipClicked({ param($s, $e) Show-PopupPinned })
 
 $hoverTimer = New-Object System.Windows.Forms.Timer
-$hoverTimer.Interval = 50
+$hoverTimer.Interval = 500
 $hoverTimer.add_Tick({
   param($s, $e)
-  Clear-TrayTip
   if ($script:Dragging) {
     $script:LeaveAt = $null
     return
   }
+  $now = Get-Date
+  $popupShown = ($popup.Visible -and (Test-PopupShown))
+  $signalFresh = (($now - $script:IconHoverSignal).TotalMilliseconds -lt $SIGNAL_FRESH_MS)
+
+  # Fast idle path when popup is closed and no recent tray hover signal:
+  # run at 500 ms (2 Hz) using the 10 s cached icon rect, zero P/Invoke & zero allocations.
+  # MouseMove immediately snaps the timer back to 50 ms on hover.
+  if (-not $popupShown -and -not $script:PopupOpen -and ($now -ge $script:PinnedUntil) -and -not $signalFresh) {
+    if ($hoverTimer.Interval -ne 500) { $hoverTimer.Interval = 500 }
+    $pos = [System.Windows.Forms.Cursor]::Position
+    $r = Get-TrayIconRect
+    if ($null -eq $r) {
+      if (-not $script:LoggedRectNull) {
+        Write-TrayLog ('icon_rect_null native=' + $script:HasNative)
+        $script:LoggedRectNull = $true
+      }
+      if ($script:NeedsLeave -and $now -ge $script:SuppressUntil) { $script:NeedsLeave = $false }
+      $script:LeaveAt = $null
+      return
+    }
+    if (-not $r.Contains($pos)) {
+      if ($script:NeedsLeave -and $now -ge $script:SuppressUntil) { $script:NeedsLeave = $false }
+      $script:LeaveAt = $null
+      return
+    }
+  }
+
+  # Active path (hovering icon or popup open): switch to 50 ms for snappy tracking.
+  if ($hoverTimer.Interval -ne 50) { $hoverTimer.Interval = 50 }
+
   # Box open (hover or pinned): keep its numbers current while you look at it.
-  if ($script:PopupOpen -and (Test-PopupShown)) { Poll-LiveWhileOpen }
+  if ($script:PopupOpen -and $popupShown) { Poll-LiveWhileOpen }
 
   $pos = [System.Windows.Forms.Cursor]::Position
   $overIcon = Test-OverTrayIcon $pos
@@ -1407,14 +1515,14 @@ $hoverTimer.add_Tick({
   # Release the "must leave first" latch only once the pointer is genuinely off
   # both the icon and the box. This is what stops a dismiss from bouncing back.
   if ($script:NeedsLeave -and -not $overIcon -and -not $overPopup) {
-    if ((Get-Date) -ge $script:SuppressUntil) { $script:NeedsLeave = $false }
+    if ($now -ge $script:SuppressUntil) { $script:NeedsLeave = $false }
   }
 
   # Click-pinned: stay up; ignore hover-leave until pin ends or user toggles off
   if (Test-Pinned) {
-    if (Test-PopupShown) {
+    if ($popupShown) {
       $script:ReshowStrikes = 0
-    } elseif (((Get-Date) - $script:LastShowAt).TotalMilliseconds -ge $RESHOW_GAP_MS) {
+    } elseif (($now - $script:LastShowAt).TotalMilliseconds -ge $RESHOW_GAP_MS) {
       # Governed retry. A box that will not stay up is a bug to READ about in
       # the log, not something to hammer the machine over.
       if ($script:ReshowStrikes -lt $RESHOW_MAX) {
@@ -1430,16 +1538,6 @@ $hoverTimer.add_Tick({
     return
   }
 
-  $signalFresh = (((Get-Date) - $script:IconHoverSignal).TotalMilliseconds -lt $SIGNAL_FRESH_MS)
-
-  if (-not $overIcon -and -not $script:LoggedRectNull) {
-    $r = Get-TrayIconRect
-    if ($null -eq $r) {
-      Write-TrayLog ('icon_rect_null native=' + $script:HasNative)
-      $script:LoggedRectNull = $true
-    }
-  }
-
   if (($overIcon -or $signalFresh) -and -not (Test-HoverBlocked) -and (Test-TaskbarUnderCursor $pos)) {
     $script:HiddenAt = $script:LongAgo
     $script:LeaveAt = $null
@@ -1447,12 +1545,12 @@ $hoverTimer.add_Tick({
     return
   }
 
-  if ((Test-PopupShown) -and ($overPopup -or $overBridge)) {
+  if ($popupShown -and ($overPopup -or $overBridge)) {
     $script:LeaveAt = $null
     return
   }
 
-  if (-not (Test-PopupShown)) {
+  if (-not $popupShown) {
     $script:LeaveAt = $null
     $script:PopupOpen = $false
     return

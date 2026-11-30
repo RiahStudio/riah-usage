@@ -87,6 +87,14 @@ async function main() {
   }
 
   fs.mkdirSync(SCRATCH, { recursive: true });
+  // Cap desk.log at 2 MB on startup so it cannot grow unbounded over months.
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 2 * 1024 * 1024) {
+      const prev = `${LOG_FILE}.prev`;
+      try { fs.unlinkSync(prev); } catch (_) {}
+      fs.renameSync(LOG_FILE, prev);
+    }
+  } catch (_) {}
   try {
     fs.appendFileSync(LOG_FILE, `\n--- start ${new Date().toISOString()} ---\n`);
   } catch (_) {}
