@@ -1,845 +1,794 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Riah Usage · Download &amp; AI setup · Riah Studio</title>
-<meta name="description" content="One quiet dashboard for all your AI subscription meters. Free download with a copy-and-paste AI setup prompt.">
-<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Riah Usage · Free download · Riah Studio</title>
+<meta name="description" content="See how much you have left on Claude, Cursor, Codex, Grok, Gemini, and Copilot without opening six dashboards. Reads the apps you're already signed into, so you never paste API keys.">
+<link rel="canonical" href="https://riahstudio.github.io/riah-usage/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..900;1,9..144,500..900&family=Libre+Franklin:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/*
- * Riah Interface Signature — reusable starter.
- * Canonical guidance: ./MASTER.md (matched to the live apps 2026-10-05)
- */
-
+/* Riah Studio — Free Tools (/get/)
+   Same print-magazine world as riahstudio.com/ and riahstudio.com/games/:
+   warm newsprint, deep charcoal ink, editorial red, Fraunces + Libre Franklin. */
 :root {
-  color-scheme: dark;
-  --riah-bg: #0f0f11;
-  --riah-surface: #141417;
-  --riah-surface-raised: #18181c;
-  --riah-ink: #ededef;
-  --riah-body: #9a9aa2;
-  --riah-dim: #82828a;            /* 5.0:1 on --riah-bg; was #77777f (4.3:1) */
-  --riah-rule: rgba(255, 255, 255, 0.12);
-  --riah-rule-strong: rgba(255, 255, 255, 0.16);
-  --riah-rule-hard: #ededef;      /* the one 2px rule under the header */
-  --riah-pink: #ff5ca8;
-  --riah-keep: #3fcf7f;
-  --riah-revise: #e9ba45;
-  --riah-discard: #f26d5b;
-  --riah-stamp-plate: rgba(15, 15, 17, 0.7);
-  --riah-font-identity: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --riah-font-ui: "Space Grotesk", "Segoe UI", sans-serif;
-  --riah-font-data: "Space Mono", Consolas, monospace;
-
-  /* Seven sizes, nothing under 11px (Captain, 2026-10-05) */
-  --riah-text-label: 0.6875rem;   /* 11px — the floor */
-  --riah-text-small: 0.8125rem;   /* 13px */
-  --riah-text-body: 0.9375rem;    /* 15px */
-  --riah-text-lead: 1.125rem;     /* 18px */
-  --riah-text-section: 1.5rem;    /* 24px */
-  --riah-text-title: 2rem;        /* 32px */
-  --riah-text-display: 3rem;      /* 48px */
-
-  --riah-radius-control: 5px;
-  --riah-radius-surface: 12px;
-  --riah-speed: 160ms;
+  --paper: #f2ecdf;
+  --news: #e9e2d0;
+  --paper-hi: #f8f4ea;
+  --ink: #1c1714;
+  --ink2: #4a413a;
+  --ink3: #685c52;
+  --red: #c62a1f;
+  --red-deep: #a31f16;
+  --ok: #137a47;
+  --rule: rgba(28, 23, 20, 0.85);
+  --rule-soft: rgba(28, 23, 20, 0.18);
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "Libre Franklin", system-ui, -apple-system, sans-serif;
+  --mono: "Space Mono", ui-monospace, Consolas, monospace;
+  --gut: clamp(18px, 4vw, 56px);
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --riah-bg: #ffffff;
-  --riah-surface: #fafafa;
-  --riah-surface-raised: #f2f2f3;
-  --riah-ink: #111111;
-  --riah-body: #555555;
-  --riah-dim: #707070;            /* 5.0:1 on white; apps shipped #888888 (3.5:1) */
-  --riah-rule: rgba(0, 0, 0, 0.14);
-  --riah-rule-strong: rgba(0, 0, 0, 0.25);
-  --riah-rule-hard: #111111;
-  --riah-pink: #c21868;
-  --riah-keep: #158a46;
-  --riah-revise: #b58004;
-  --riah-discard: #d42b2b;
-  --riah-stamp-plate: rgba(255, 255, 255, 0.85);
-}
-
-/* Header: lockup on the left, one 2px ink rule underneath. */
-.riah-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid var(--riah-rule-hard);
-}
-
-/* Inline lockup as shipped in Swipe, Usage and Code (reference: Riah Usage).
-   Italic pink "Riah" at 20px beside a roman serif product name at 18px. */
-.riah-lockup {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--riah-ink);
-  font: 400 1.125rem/1 var(--riah-font-identity);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-.riah-wordmark {
-  color: var(--riah-pink);
-  font-family: var(--riah-font-identity);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.riah-lockup .riah-wordmark {
-  font-size: 1.1111em;
-}
-
-.riah-product-name {
-  color: var(--riah-ink);
-  font-style: normal;
-}
-
-.riah-label {
-  color: var(--riah-dim);
-  font: 700 var(--riah-text-label)/1.2 var(--riah-font-data);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.riah-surface {
-  background: var(--riah-surface);
-  border: 1px solid var(--riah-rule);
-  border-radius: var(--riah-radius-surface);
-}
-
-.riah-button {
-  min-height: 44px;
-  border: 1px solid var(--riah-rule);
-  border-radius: var(--riah-radius-control);
-  padding: 0.65rem 0.9rem;
-  color: var(--riah-ink);
-  background: transparent;
-  font: 700 var(--riah-text-small)/1 var(--riah-font-ui);
-  cursor: pointer;
-  transition:
-    border-color var(--riah-speed) ease,
-    background-color var(--riah-speed) ease,
-    color var(--riah-speed) ease,
-    opacity var(--riah-speed) ease;
-}
-
-.riah-button:hover {
-  border-color: var(--riah-rule-strong);
-  background: var(--riah-surface-raised);
-}
-
-/* Main action: solid ink, inverted text — as in Swipe, Usage and Code. */
-.riah-button--primary {
-  border-color: var(--riah-ink);
-  color: var(--riah-bg);
-  background: var(--riah-ink);
-}
-
-.riah-button--primary:hover {
-  border-color: var(--riah-ink);
-  background: var(--riah-ink);
-  opacity: 0.85;
-}
-
-.riah-button:focus-visible,
-.riah-input:focus-visible {
-  outline: 2px solid var(--riah-pink);
-  outline-offset: 2px;
-}
-
-.riah-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 24px;
-  color: var(--riah-body);
-  font: 700 var(--riah-text-label)/1 var(--riah-font-data);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.riah-status::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  content: "";
-}
-
-.riah-status--keep { color: var(--riah-keep); }
-.riah-status--revise { color: var(--riah-revise); }
-.riah-status--discard { color: var(--riah-discard); }
-.riah-status--call { color: var(--riah-ink); }   /* "Your call": neutral, never coral */
-
-/* ── Signature: proof marks (Captain, 2026-10-06). Desktop margin only. ── */
-.riah-marks { display: none; }
-
-@media (min-width: 1040px) {
-  .riah-marks { display: block; }
-}
-
-.riah-mark {
-  position: fixed;
-  width: 26px;
-  height: 26px;
-  pointer-events: none;
-}
-
-.riah-mark--tl { top: 20px; left: 20px; border-top: 1px solid var(--riah-rule-strong); border-left: 1px solid var(--riah-rule-strong); }
-.riah-mark--tr { top: 20px; right: 20px; border-top: 1px solid var(--riah-rule-strong); border-right: 1px solid var(--riah-rule-strong); }
-.riah-mark--bl { bottom: 20px; left: 20px; border-bottom: 1px solid var(--riah-rule-strong); border-left: 1px solid var(--riah-rule-strong); }
-.riah-mark--br { bottom: 20px; right: 20px; border-bottom: 1px solid var(--riah-rule-strong); border-right: 1px solid var(--riah-rule-strong); }
-
-.riah-slug {
-  position: fixed;
-  color: var(--riah-dim);
-  font: 400 var(--riah-text-label)/1 var(--riah-font-data);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.riah-slug--tl { top: 24px; left: 58px; }
-.riah-slug--br { bottom: 24px; right: 58px; }
-
-/* Stamps: real events only — a verdict was given, or something arrived. */
-.riah-stamp {
-  display: inline-block;
-  padding: 6px 8px;
-  border: 2px solid currentColor;
-  border-radius: 6px;
-  background: var(--riah-stamp-plate);
-  font: 700 var(--riah-text-label)/1 var(--riah-font-data);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: rotate(-6deg);
-}
-
-.riah-stamp--keep { color: var(--riah-keep); }
-.riah-stamp--revise { color: var(--riah-revise); }
-.riah-stamp--discard { color: var(--riah-discard); }
-.riah-stamp--new { color: var(--riah-ink); }
-
-.riah-stamp--land { animation: riah-stamp-land 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-@keyframes riah-stamp-land {
-  from { transform: rotate(-6deg) scale(1.4); }
-  to { transform: rotate(-6deg) scale(1); }
-}
-
-/* ── Opening screens lead with the haul (Captain, 2026-10-06) ── */
-.riah-haul-title {
-  margin: 0;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--riah-rule-hard);
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-lead)/1.2 var(--riah-font-ui);
-}
-
-.riah-haul {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.riah-haul > li {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-}
-
-.riah-thumb {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: 1px solid var(--riah-rule);
-  border-radius: var(--riah-radius-control);
-  background: var(--riah-surface-raised);
-  color: var(--riah-dim);
-  font: 700 var(--riah-text-label)/1 var(--riah-font-data);
-  letter-spacing: 0.08em;
-}
-
-.riah-thumb > img { width: 100%; height: 100%; object-fit: cover; }
-
-.riah-haul-text { display: grid; min-width: 0; }
-
-.riah-haul-text > strong {
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-small)/1.3 var(--riah-font-ui);
-}
-
-.riah-haul-text > span {
-  color: var(--riah-dim);
-  font: 400 var(--riah-text-small)/1.35 var(--riah-font-ui);
-}
-
-.riah-fine {
-  margin: 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--riah-rule);
-  color: var(--riah-dim);
-  font: 400 var(--riah-text-label)/1.4 var(--riah-font-data);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
-
-/* Riah Downloads — Simplified GitHub gateway pages.
-   Follows Riah Studio/brand/design-system/MASTER.md + riah-interface.css. */
-*, *::before, *::after { box-sizing: border-box; }
-
-html { background: var(--riah-bg); }
-
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--ink); scroll-behavior: smooth; }
 body {
-  margin: 0;
-  color: var(--riah-body);
-  background: var(--riah-bg);
-  font: 400 var(--riah-text-body)/1.55 var(--riah-font-ui);
-  -webkit-font-smoothing: antialiased;
-}
-
-a { color: var(--riah-ink); text-underline-offset: 3px; }
-a:hover { color: var(--riah-body); }
-:focus-visible { outline: 2px solid var(--riah-pink); outline-offset: 2px; }
-
-.page {
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 0 20px;
-  border-left: 1px solid var(--riah-rule);
-  border-right: 1px solid var(--riah-rule);
+  font: 400 17px/1.55 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
 }
+::selection { background: var(--ink); color: var(--paper); }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+main { flex: 1; }
 
-.page--shelf { max-width: 760px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--gut); }
+.wrap--single { max-width: 980px; }
 
-main { flex: 1; padding-bottom: 36px; }
-
-.riah-header { padding-top: 16px; }
-.riah-lockup-link { text-decoration: none; color: inherit; }
-.riah-lockup-link:hover { color: inherit; }
-
-.header-actions {
+/* Top navigation bar (matches /games/ and /hire/) */
+.topbar {
+  background: var(--ink);
+  color: var(--paper);
+  padding-top: env(safe-area-inset-top);
+}
+.topbar .wrap {
+  min-height: 64px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  padding-bottom: 10px;
 }
-
-.nav-link {
+.logo {
+  font: 800 16px/1 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.topbar nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.topbar nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 10px;
-  color: var(--riah-body);
-  font: 600 var(--riah-text-small)/1 var(--riah-font-ui);
-  text-decoration: none;
-  border-radius: var(--riah-radius-control);
-  transition: color var(--riah-speed) ease, background-color var(--riah-speed) ease;
-}
-
-.nav-link:hover {
-  color: var(--riah-ink);
-  background: var(--riah-surface-raised);
-}
-
-.theme-btn {
-  min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--riah-rule);
-  border-radius: var(--riah-radius-control);
-  background: transparent;
-  color: var(--riah-dim);
-  font: 700 var(--riah-text-label)/1 var(--riah-font-data);
+  border-radius: 4px;
+  font: 600 14px/1 var(--sans);
+  opacity: 0.88;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+.topbar nav a:hover { background: rgba(255, 255, 255, 0.14); opacity: 1; }
+.topbar nav a[aria-current="page"] { background: var(--red); color: #fff; opacity: 1; }
+
+/* Masthead */
+.mast {
+  padding: clamp(32px, 5.5vw, 60px) 0 clamp(24px, 3.5vw, 36px);
+  border-bottom: 3px solid var(--rule);
+}
+.mast h1 {
+  font: 900 clamp(44px, 7vw, 84px)/0.95 var(--serif);
+  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.025em;
+  margin-bottom: 14px;
+  text-wrap: balance;
+}
+.mast .dek {
+  max-width: 44ch;
+  font-size: clamp(17px, 2vw, 20px);
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.mast .back-row {
+  margin-bottom: 14px;
+}
+.mast .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font: 700 13px/1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  cursor: pointer;
-  transition: border-color var(--riah-speed) ease, color var(--riah-speed) ease;
+  color: var(--red);
+}
+.mast .back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Sections */
+.shelf {
+  padding: clamp(28px, 4.5vw, 48px) 0 clamp(48px, 6vw, 80px);
 }
 
-.theme-btn:hover {
-  border-color: var(--riah-rule-strong);
-  color: var(--riah-ink);
+/* Featured lead card (Church Translate — breaks grid rhythm) */
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  background: var(--news);
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: clamp(24px, 3.5vw, 36px);
+}
+.feature .art {
+  aspect-ratio: auto;
+  min-height: 300px;
+  border-bottom: 0;
+  border-right: 2px solid var(--rule);
+}
+.feature .body {
+  padding: clamp(22px, 3vw, 34px);
+}
+.feature h2 {
+  font-size: clamp(30px, 3.6vw, 44px);
 }
 
-.bar {
+/* Tool grid (matches /games/ 2-column showcase) */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 2.8vw, 30px);
+}
+
+.card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 10px 0 4px;
+  flex-direction: column;
+  background: var(--news);
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -12px rgba(28, 23, 20, 0.28);
 }
 
-.bar-meta {
-  color: var(--riah-dim);
-  font: 400 var(--riah-text-label)/1.2 var(--riah-font-data);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #141417;
+  border-bottom: 2px solid var(--rule);
+}
+.art > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.hero { padding: 14px 0 24px; }
-
-h1 {
-  margin: 0 0 10px;
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-title)/1.12 var(--riah-font-ui);
-  letter-spacing: -0.015em;
-}
-
-.lead {
-  margin: 0;
-  color: var(--riah-body);
-  font: 400 var(--riah-text-body)/1.6 var(--riah-font-ui);
-}
-
-.block {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid var(--riah-rule);
-}
-
-.block-head {
+/* Bespoke crisp UI stages for tools without a full screenshot */
+.stage {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: clamp(18px, 2.6vw, 28px);
+  background: #141417;
+  color: #f2ecdf;
+}
+.stage--ext {
+  background: radial-gradient(85% 95% at 15% 15%, #2a2125 0%, #141417 70%);
   gap: 12px;
-  margin-bottom: 12px;
 }
-
-.step-kicker {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--riah-dim);
-  font: 700 var(--riah-text-label)/1.2 var(--riah-font-data);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-h2 {
-  margin: 0;
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-lead)/1.25 var(--riah-font-ui);
-}
-
-.cta-row {
+.ext-pills {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-pill {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: rgba(242, 236, 223, 0.08);
+  border: 1px solid rgba(242, 236, 223, 0.2);
+  font: 600 13px/1.2 var(--sans);
+  color: #f2ecdf;
+}
+.ext-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5ca8;
+  flex: none;
+}
+.stage-sub {
+  font: 400 12px/1.3 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(242, 236, 223, 0.65);
+}
+
+.stage--po {
+  background: linear-gradient(155deg, #1d1a18 0%, #12100f 100%);
   gap: 10px;
 }
+.po-card {
+  background: #f2ecdf;
+  color: #1c1714;
+  border-radius: 6px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.po-vote {
+  display: grid;
+  place-items: center;
+  padding: 6px 4px;
+  border-radius: 4px;
+  background: #e9e2d0;
+  border: 1px solid rgba(28, 23, 20, 0.25);
+  font: 700 14px/1.1 var(--mono);
+  color: #c62a1f;
+}
+.po-vote small {
+  font-size: 11px;
+  color: #4a413a;
+}
+.po-card strong {
+  display: block;
+  font: 700 15px/1.25 var(--sans);
+  margin-bottom: 4px;
+}
+.po-card span {
+  display: block;
+  font: 400 13px/1.35 var(--sans);
+  color: #4a413a;
+}
 
-a.riah-button {
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  padding: clamp(18px, 2.4vw, 24px);
+  gap: 10px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.card h2, .feature h2 {
+  font: 800 clamp(24px, 2.5vw, 30px)/1.08 var(--serif);
+  letter-spacing: -0.02em;
+}
+.plat {
+  font: 400 12px/1.2 var(--mono);
+  color: var(--ink3);
+}
+.desc {
+  color: var(--ink2);
+  font-size: 16px;
+  line-height: 1.5;
+  flex: 1 1 0;
+}
+
+/* 1-click action buttons */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  text-decoration: none;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 5px;
+  font: 700 15px/1 var(--sans);
+  border: 2px solid var(--ink);
+  white-space: nowrap;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn[hidden] { display: none; }
 
-a.riah-button--primary {
-  padding: 0 22px;
-  font-size: var(--riah-text-body);
+.btn--dl {
+  background: var(--ink);
+  color: var(--paper);
 }
-
-a.riah-button--primary:hover { color: var(--riah-bg); }
-a.riah-button:not(.riah-button--primary):hover { color: var(--riah-ink); }
-.riah-button[hidden] { display: none; }
+.btn--dl:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.btn--ai {
+  background: var(--paper-hi);
+  color: var(--ink);
+}
+.btn--ai:hover {
+  background: #fff;
+}
+.btn--ai.is-copied {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.btn--web {
+  background: transparent;
+  color: var(--ink);
+  border-color: rgba(28, 23, 20, 0.45);
+}
+.btn--web:hover {
+  border-color: var(--ink);
+  background: var(--paper-hi);
+}
 
 .dl-note {
-  margin: 10px 0 0;
-  color: var(--riah-dim);
-  font-size: var(--riah-text-small);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink3);
+}
+.dl-note a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.dl-other {
-  margin-top: 8px;
-  color: var(--riah-body);
-  font-size: var(--riah-text-small);
+/* Inline prompt toast after clicking Copy AI prompt */
+.copy-hint {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: rgba(19, 122, 71, 0.1);
+  border: 1px solid rgba(19, 122, 71, 0.35);
+  font-size: 13px;
+  color: var(--ink);
+}
+.copy-hint.is-open { display: flex; }
+.copy-hint a {
+  font-weight: 700;
+  color: var(--ok);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.dl-other summary {
+/* Quiet card footer with inline expandable prompt/steps (zero extra page click) */
+.card-foot {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+.card-foot a {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--riah-ink);
-  font-weight: 600;
+  min-height: 36px;
+  color: var(--ink2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-soft);
+  text-underline-offset: 3px;
+}
+.card-foot a:hover { color: var(--red); text-decoration-color: var(--red); }
+.foot-meta-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+details.peek {
+  width: 100%;
+}
+details.peek summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font: 600 13px/1 var(--sans);
+  color: var(--ink2);
   cursor: pointer;
   list-style: none;
 }
-
-.dl-other summary::-webkit-details-marker { display: none; }
-.dl-other summary::before {
+details.peek summary::-webkit-details-marker { display: none; }
+details.peek summary::before {
   content: "";
   width: 6px;
   height: 6px;
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--riah-speed) ease;
+  transition: transform 140ms ease;
 }
-.dl-other[open] summary::before { transform: rotate(45deg); }
-.dl-other ul { margin: 4px 0 0; padding-left: 20px; }
-.dl-other li a { display: inline-flex; align-items: center; min-height: 44px; }
+details.peek[open] summary::before { transform: rotate(45deg); }
+details.peek summary:hover { color: var(--ink); }
 
-/* AI Setup Prompt surface */
-.prompt-intro {
-  margin: 0 0 12px;
-  color: var(--riah-body);
-  font-size: var(--riah-text-small);
+.peek-box {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 6px;
+  background: var(--paper-hi);
+  border: 1px solid var(--rule-soft);
+  display: grid;
+  gap: 12px;
 }
-
-.prompt-card {
-  overflow: hidden;
+.peek-prompt {
+  padding: 12px 14px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 12.5px/1.55 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
 }
-
-.prompt-bar {
+.peek-steps {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.peek-steps li {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.peek-steps strong { color: var(--ink); }
+.peek-alts {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 13px;
+}
+.peek-alts a {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Browser-only bottom strip (Riah TV) */
+.tv-strip {
+  margin-top: clamp(28px, 4vw, 44px);
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(16px, 2.5vw, 28px);
+  padding: clamp(16px, 2.2vw, 22px);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 8px;
+}
+.tv-strip img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.tv-strip h2 {
+  font: 800 clamp(22px, 2.5vw, 28px)/1.1 var(--serif);
+  margin-bottom: 6px;
+}
+.tv-strip p {
+  font-size: 15px;
+  color: rgba(242, 236, 223, 0.82);
+}
+.tv-strip .btn--tv {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.tv-strip .btn--tv:hover { background: #e03428; border-color: #e03428; }
+
+/* Single tool page (used for /get/<slug>/ and GitHub Pages docs/index.html) */
+.single-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(22px, 3.5vw, 36px);
+  align-items: center;
+  padding: clamp(14px, 2.5vw, 24px) 0 0;
+}
+.single-art {
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #141417;
+}
+.single-art > img { width: 100%; height: 100%; object-fit: cover; }
+.single-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.single-info h1 {
+  font: 900 clamp(36px, 5vw, 56px)/1 var(--serif);
+  letter-spacing: -0.025em;
+}
+.single-info .dek {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+.single-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr);
+  gap: clamp(22px, 3.5vw, 36px);
+  padding: clamp(28px, 4vw, 44px) 0 clamp(48px, 6vw, 72px);
+  align-items: start;
+}
+.panel {
+  background: var(--news);
+  border: 2px solid var(--rule);
+  border-radius: 8px;
+  padding: clamp(18px, 2.5vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.panel-top {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--riah-rule);
-  background: var(--riah-surface-raised);
+  gap: 10px;
 }
-
-.copy-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 16px;
-  white-space: nowrap;
+.panel h2 {
+  font: 800 22px/1.15 var(--serif);
 }
-
-.copy-btn.is-copied {
-  border-color: var(--riah-keep);
-  background: var(--riah-keep);
-  color: var(--riah-bg);
+.panel p.sub {
+  font-size: 15px;
+  color: var(--ink2);
 }
-
-.prompt-text {
-  margin: 0;
+.prompt-pre {
   padding: 16px;
-  color: var(--riah-ink);
-  font: 400 var(--riah-text-small)/1.6 var(--riah-font-data);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 13px/1.6 var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
   overflow-x: auto;
 }
-
-.ai-links {
+.ai-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: 10px;
-  color: var(--riah-dim);
-  font-size: var(--riah-text-small);
+  gap: 8px 16px;
+  font-size: 14px;
+  color: var(--ink2);
 }
-
-.ai-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--riah-body);
+.ai-bar a {
+  font-weight: 700;
+  color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--riah-rule-strong);
-  text-underline-offset: 4px;
+  text-underline-offset: 3px;
 }
+.ai-bar a:hover { color: var(--red); }
 
-.ai-links a:hover {
-  color: var(--riah-ink);
-  text-decoration-color: var(--riah-ink);
-}
-
-/* 3-step ruled list */
-.steps {
-  margin: 0;
-  padding: 0;
+.step-list {
   list-style: none;
-}
-
-.steps li {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 12px;
-  padding: 14px 16px;
-}
-
-.steps li + li { border-top: 1px solid var(--riah-rule); }
-
-.step-num {
-  color: var(--riah-dim);
-  font: 700 var(--riah-text-small)/1.4 var(--riah-font-data);
-}
-
-.step-body strong {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-body)/1.35 var(--riah-font-ui);
-}
-
-.step-body p {
-  margin: 0;
-  color: var(--riah-body);
-  font-size: var(--riah-text-small);
-}
-
-/* Shelf index list */
-.shelf-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shelf-list li + li { border-top: 1px solid var(--riah-rule); }
-
-.shelf-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
   gap: 14px;
-  padding: 14px 16px;
-  text-decoration: none;
-  color: inherit;
-  transition: background-color var(--riah-speed) ease;
+}
+.step-list li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule-soft);
+}
+.step-list li:first-child { padding-top: 0; border-top: 0; }
+.step-n {
+  font: 700 13px/1.5 var(--mono);
+  color: var(--red);
+}
+.step-list strong {
+  display: block;
+  font: 700 15px/1.3 var(--sans);
+  margin-bottom: 3px;
+}
+.step-list p {
+  font-size: 14px;
+  color: var(--ink2);
 }
 
-.shelf-row:hover {
-  background: var(--riah-surface-raised);
-  color: inherit;
+/* Footer (matches /games/) */
+footer {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 32px 0 calc(32px + env(safe-area-inset-bottom));
 }
-
-.shelf-text { min-width: 0; }
-.shelf-title {
+footer .wrap {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-}
-
-.shelf-title strong {
-  color: var(--riah-ink);
-  font: 600 var(--riah-text-body)/1.3 var(--riah-font-ui);
-}
-
-.shelf-plat {
-  color: var(--riah-dim);
-  font: 400 var(--riah-text-label)/1.2 var(--riah-font-data);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.shelf-desc {
-  margin: 3px 0 0;
-  color: var(--riah-body);
-  font-size: var(--riah-text-small);
-}
-
-.shelf-go {
-  color: var(--riah-ink);
-  font: 700 var(--riah-text-label)/1 var(--riah-font-data);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.shelf-row:hover .shelf-go { color: var(--riah-pink); }
-
-/* Footer */
-footer.riah-fine {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin: 0 -20px;
-  padding: 14px 20px;
-  text-transform: none;
-  letter-spacing: 0.03em;
-}
-
-.foot-links {
-  display: flex;
+  gap: 16px;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
+  font-size: 14px;
+}
+footer .links {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+footer a { opacity: 0.84; }
+footer a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 880px) {
+  .feature { grid-template-columns: 1fr; }
+  .feature .art { aspect-ratio: 16 / 10; min-height: 0; border-right: 0; border-bottom: 2px solid var(--rule); }
+  .grid { grid-template-columns: 1fr; }
+  .single-hero, .single-cols { grid-template-columns: 1fr; }
+  .tv-strip { grid-template-columns: 1fr; }
 }
 
-footer.riah-fine a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin: -10px 0;
-  color: var(--riah-body);
-  text-decoration: none;
-}
-
-footer.riah-fine a:hover { color: var(--riah-ink); }
-
-@media (max-width: 560px) {
-  .page { border-left: 0; border-right: 0; padding: 0 16px; }
-  footer.riah-fine { margin: 0 -16px; padding: 14px 16px; }
-  h1 { font-size: var(--riah-text-section); }
-  .shelf-row { grid-template-columns: 38px minmax(0, 1fr); }
-  .shelf-go { grid-column: 2; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 </style>
 </head>
 <body>
-<div class="riah-marks" aria-hidden="true">
-  <span class="riah-mark riah-mark--tl"></span><span class="riah-mark riah-mark--tr"></span>
-  <span class="riah-mark riah-mark--bl"></span><span class="riah-mark riah-mark--br"></span>
-  <span class="riah-slug riah-slug--tl">Free download</span>
-  <span class="riah-slug riah-slug--br">RU · 2026</span>
-</div>
-<div class="page">
-  <header class="riah-header">
-    <a class="riah-lockup-link" href="https://riahstudio.com/get/">
-      <span class="riah-lockup"><span class="riah-wordmark">Riah</span> <span class="riah-product-name">Usage</span></span>
-    </a>
-    <div class="header-actions">
-      <a class="nav-link" href="https://riahstudio.com/get/">All tools</a>
-      <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false">Light</button>
-    </div>
-  </header>
-
-  <div class="bar">
-    <span class="riah-status riah-status--keep">Free · No account</span>
-    <span class="bar-meta">Windows, Mac, Linux</span>
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="https://riahstudio.com/">Riah Studio</a>
+    <nav aria-label="Main">
+      <a href="https://riahstudio.com/">Home</a>
+      <a href="https://riahstudio.com/games">Games</a>
+      <a href="https://riahstudio.com/tv/">Riah TV</a>
+      <a href="https://riahstudio.com/get/" aria-current="page">Free tools</a>
+      <a href="https://riahstudio.com/hire">Hire</a>
+    </nav>
   </div>
-
-  <main>
-    <section class="hero">
-      <h1>One quiet dashboard for all your AI subscription meters.</h1>
-      <p class="lead">See your remaining Claude, Cursor, Codex, Grok, Gemini, Copilot, and Kimi usage in one local board and Windows tray icon. No new account, no pasted API keys, no telemetry.</p>
-    </section>
-
-    <section class="block" aria-labelledby="step-download">
-      <span class="step-kicker">Step 1</span>
-      <div class="block-head">
-        <h2 id="step-download">Download it</h2>
-      </div>
+</header>
+<main>
+  <section class="mast">
+    <div class="wrap wrap--single">
+      <div class="back-row"><a class="back-link" href="https://riahstudio.com/get/">&larr; All free tools</a></div>
+      <div class="single-hero">
+        <div class="single-art"><img src="https://riahstudio.com/get/assets/art/riah-usage.png" alt="Riah Usage dashboard showing live subscription meters for Claude, Codex, Grok, Cursor, and Gemini" style="object-position:center top"></div>
+        <div class="single-info">
+          <h1>Riah Usage</h1>
+          <span class="plat">Windows, Mac, Linux</span>
+          <p class="dek">See how much you have left on Claude, Cursor, Codex, Grok, Gemini, and Copilot without opening six dashboards. Reads the apps you're already signed into, so you never paste API keys.</p>
+          <div class="actions">
+      <a class="btn btn--dl" href="https://github.com/RiahStudio/riah-usage/archive/refs/heads/main.zip">Download ZIP</a>
+      <button type="button" class="btn btn--ai" data-copy-target="single-prompt" data-hint-target="single-hint">Copy AI prompt</button>
       
-      <div class="cta-row">
-        <a class="riah-button riah-button--primary" href="https://github.com/RiahStudio/riah-usage/archive/refs/heads/main.zip">Download Riah Usage (ZIP)</a>
+      
+    </div>
+          <p class="dl-note">Needs Node.js 18+ and Python 3.</p>
+          <div class="copy-hint" id="single-hint" role="status" aria-live="polite">
+      <span>Prompt copied. Paste it into:</span>
+      <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>
+      <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+      <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a>
+    </div>
+          
+        </div>
         
       </div>
-      <p class="dl-note">Latest ZIP · Requires Node.js 18+ and Python 3 · Reads the AI apps you are already signed into</p>
-      
-    </section>
-
-    <section class="block" aria-labelledby="step-ai">
-      <span class="step-kicker">Step 2 · Easiest way</span>
-      <div class="block-head">
-        <h2 id="step-ai">Let an AI set it up with you</h2>
-      </div>
-      <p class="prompt-intro">Copy this prompt and paste it into ChatGPT, Claude, or Gemini. It will walk you through setup one small step at a time.</p>
-      <div class="riah-surface prompt-card">
-        <div class="prompt-bar">
-          <span class="riah-label">Setup prompt · Riah Usage</span>
-          <button type="button" class="riah-button riah-button--primary copy-btn" id="copy-prompt">Copy prompt</button>
-        </div>
-        <pre class="prompt-text" id="ai-prompt-text">I just downloaded Riah Usage (a free local AI usage meter dashboard from https://github.com/RiahStudio/riah-usage). I am not a developer and want the fastest, cheapest (free) setup.
-
-Walk me through setup ONE small step at a time:
-1. First ask if I am on Windows, Mac, or Linux, and which AI plans I use (Claude, Cursor, Codex, Grok, Gemini, Copilot, Kimi).
-2. Wait for my answer.
-3. Help me unzip the folder, check that Node.js 18+ and Python 3 are installed, and run npm install.
-4. Show me how to start it (Windows: double-click Start Riah Usage.bat; Mac/Linux: chmod +x start.sh &amp;&amp; ./start.sh) so it runs quietly in the background without leaving a terminal open.
-5. Help me verify my signed-in meters show up (remind me I never paste API keys into Riah Usage — it reads the signed-in apps/CLIs directly).
-
-Keep replies short, calm, and jargon-free.</pre>
-      </div>
-      <div class="ai-links">
-        <span>Paste into:</span>
-        <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT &#8599;</a>
-        <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude &#8599;</a>
-        <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini &#8599;</a>
-      </div>
-    </section>
-
-    <section class="block" aria-labelledby="step-manual">
-      <span class="step-kicker">Step 3 · Quick reference</span>
-      <div class="block-head">
-        <h2 id="step-manual">Or do it in 3 steps</h2>
-      </div>
-      <ol class="riah-surface steps">
-        <li>
-          <span class="step-num">01</span>
-          <div class="step-body">
-            <strong>Download and unzip</strong>
-            <p>Download the ZIP above and extract it into a folder on your computer.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-num">02</span>
-          <div class="step-body">
-            <strong>Install Node.js 18+ and Python 3</strong>
-            <p>If you do not have them yet, paste the AI prompt above and let your AI guide you in two minutes.</p>
-          </div>
-        </li>
-        <li>
-          <span class="step-num">03</span>
-          <div class="step-body">
-            <strong>Launch the tray meter</strong>
-            <p>On Windows, double-click Start Riah Usage.bat. On Mac or Linux, run ./start.sh. It checks your signed-in AI apps automatically every few minutes.</p>
-          </div>
-        </li>
-      </ol>
-    </section>
-  </main>
-
-  <footer class="riah-fine">
-    <span>Made by <a href="https://riahstudio.com/">Riah Studio</a></span>
-    <div class="foot-links">
-      <a href="https://riahstudio.com/get/">All free tools</a>
-      <a href="https://github.com/RiahStudio/riah-usage" target="_blank" rel="noopener">Source on GitHub &#8599;</a>
     </div>
-  </footer>
-</div>
+  </section>
+
+  <div class="wrap wrap--single">
+    <div class="single-cols">
+      <section class="panel" aria-labelledby="ai-heading">
+        <div class="panel-top">
+          <h2 id="ai-heading">Setup prompt for AI</h2>
+          <button type="button" class="btn btn--dl" data-copy-target="single-prompt">Copy prompt</button>
+        </div>
+        <p class="sub">Paste this into ChatGPT, Claude, or Gemini and it will walk you through setup.</p>
+        <pre class="prompt-pre" id="single-prompt">I just downloaded Riah Usage from https://github.com/RiahStudio/riah-usage to track my AI subscription limits locally.
+
+Walk me through setup one step at a time:
+1. Ask if I'm on Windows, Mac, or Linux and which AI plans I use (Claude, Cursor, Codex, Grok, Gemini, Copilot, Kimi).
+2. Wait for my answer.
+3. Help me unzip it, verify Node.js 18+ and Python 3 are installed, and run npm install.
+4. Start it in the background (Windows: Start Riah Usage.bat; Mac/Linux: chmod +x start.sh &amp;&amp; ./start.sh) so no terminal stays open.
+5. Remind me it reads my already-signed-in AI apps directly without needing API keys.
+
+Keep each step short.</pre>
+        <div class="ai-bar">
+          <span>Paste into:</span>
+          <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT &#8599;</a>
+          <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude &#8599;</a>
+          <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini &#8599;</a>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="steps-heading">
+        <h2 id="steps-heading">Quick 3-step setup</h2>
+        <ol class="step-list">
+        <li>
+        <span class="step-n">01</span>
+        <div>
+          <strong>Download and unzip</strong>
+          <p>Extract the ZIP into a folder on your computer.</p>
+        </div>
+      </li>
+        <li>
+        <span class="step-n">02</span>
+        <div>
+          <strong>Check Node.js and Python</strong>
+          <p>Needs Node.js 18+ and Python 3. If you don't have them, paste the AI prompt and let it walk you through.</p>
+        </div>
+      </li>
+        <li>
+        <span class="step-n">03</span>
+        <div>
+          <strong>Start the tray meter</strong>
+          <p>Windows: double-click Start Riah Usage.bat. Mac or Linux: run ./start.sh. It refreshes every few minutes on its own.</p>
+        </div>
+      </li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>&copy; Riah Studio LLC</span>
+    <div class="links">
+      <a href="https://riahstudio.com/">Home</a>
+      <a href="https://riahstudio.com/get/">All free tools</a>
+      <a href="https://riahstudio.com/games">Games</a>
+      <a href="https://riahstudio.com/tv/">Riah TV</a>
+      <a href="https://github.com/RiahStudio/riah-usage" target="_blank" rel="noopener">Source on GitHub &#8599;</a>
+      <a href="https://riahstudio.com/terms">Terms</a>
+    </div>
+  </div>
+</footer>
 <script>
 (() => {
   "use strict";
 
-  // Pure helper for OS auto-detection (exported for unit tests).
+  // Pure OS auto-detect helper (exported for unit tests).
   function pickDesktopBuild(env, cfg) {
     const ua = String(env.ua || "").toLowerCase();
     const plat = String(env.platform || "").toLowerCase();
@@ -872,116 +821,104 @@ Keep replies short, calm, and jargon-free.</pre>
     return;
   }
 
-  // 1. Dark / Light switch (Riah always starts dark; Light only when picked).
-  const THEME_KEY = "riah-get-theme";
-  const root = document.documentElement;
-  const themeBtn = document.getElementById("theme-toggle");
-  function applyTheme(t) {
-    if (t === "light") {
-      root.setAttribute("data-theme", "light");
-      if (themeBtn) { themeBtn.textContent = "Dark"; themeBtn.setAttribute("aria-pressed", "true"); }
-    } else {
-      root.setAttribute("data-theme", "dark");
-      if (themeBtn) { themeBtn.textContent = "Light"; themeBtn.setAttribute("aria-pressed", "false"); }
+  // 1. One-click Copy AI prompt buttons (works on every card on /get/ and on single tool pages).
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      return ok;
     }
-  }
-  try {
-    if (localStorage.getItem(THEME_KEY) === "light") applyTheme("light");
-  } catch (e) {}
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      applyTheme(next);
-      try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-    });
   }
 
-  // 2. Copy AI setup prompt button (clipboard API with clean fallback).
-  const copyBtn = document.getElementById("copy-prompt");
-  const promptEl = document.getElementById("ai-prompt-text");
-  if (copyBtn && promptEl) {
-    let resetTimer = null;
-    function flashCopied() {
-      copyBtn.textContent = "Copied";
-      copyBtn.classList.add("is-copied");
-      clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => {
-        copyBtn.textContent = "Copy prompt";
-        copyBtn.classList.remove("is-copied");
-      }, 2400);
-    }
-    copyBtn.addEventListener("click", async () => {
-      const text = promptEl.textContent || "";
-      try {
-        await navigator.clipboard.writeText(text);
-        flashCopied();
-      } catch (e) {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand("copy"); flashCopied(); } catch (_) {}
-        ta.remove();
+  document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+    const orig = btn.textContent;
+    let timer = null;
+    btn.addEventListener("click", async () => {
+      const targetId = btn.getAttribute("data-copy-target");
+      const src = targetId ? document.getElementById(targetId) : null;
+      const text = src ? src.textContent || "" : "";
+      if (!text) return;
+      const ok = await copyText(text);
+      if (!ok) return;
+      btn.textContent = "Copied!";
+      btn.classList.add("is-copied");
+      const hintId = btn.getAttribute("data-hint-target");
+      if (hintId) {
+        const hint = document.getElementById(hintId);
+        if (hint) hint.classList.add("is-open");
       }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove("is-copied");
+      }, 2800);
     });
+  });
+
+  // 2. OS auto-detect for Church Translate (works both on /get/ feature card and /get/church-translate/).
+  function gpuName() {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "") : "";
+    } catch (e) { return ""; }
+  }
+  async function chipHint() {
+    try {
+      const h = await navigator.userAgentData.getHighEntropyValues(["architecture"]);
+      return h.architecture || "";
+    } catch (e) { return ""; }
   }
 
-  // 3. OS auto-detect wiring for multi-platform desktop builds (e.g. Church Translate).
-  const autoCfgEl = document.getElementById("os-auto-config");
-  const mainBtn = document.getElementById("dl-main");
-  const noteEl = document.getElementById("dl-note");
-  const otherEl = document.getElementById("dl-other");
-  if (autoCfgEl && mainBtn && noteEl) {
-    const cfg = JSON.parse(autoCfgEl.textContent);
-    function gpuName() {
-      try {
-        const gl = document.createElement("canvas").getContext("webgl");
-        const ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
-        return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "") : "";
-      } catch (e) { return ""; }
-    }
-    async function chipHint() {
-      try {
-        const h = await navigator.userAgentData.getHighEntropyValues(["architecture"]);
-        return h.architecture || "";
-      } catch (e) { return ""; }
-    }
+  const autoNodes = document.querySelectorAll("[data-os-auto]");
+  if (autoNodes.length) {
     (async () => {
       const uad = navigator.userAgentData;
-      const r = pickDesktopBuild({
+      const env = {
         ua: navigator.userAgent,
         platform: (uad && uad.platform) || navigator.platform,
         touch: navigator.maxTouchPoints,
         arch: await chipHint(),
         gpu: gpuName(),
-      }, cfg);
-      if (r.os === "other") {
-        if (cfg.liveUrl) {
-          mainBtn.textContent = cfg.liveLabel || "Try in browser";
-          mainBtn.href = cfg.liveUrl;
+      };
+      autoNodes.forEach((box) => {
+        const cfgEl = box.querySelector('script[type="application/json"]');
+        const mainBtn = box.querySelector("[data-dl-main]");
+        const noteEl = box.querySelector("[data-dl-note]");
+        if (!cfgEl || !mainBtn || !noteEl) return;
+        const cfg = JSON.parse(cfgEl.textContent);
+        const r = pickDesktopBuild(env, cfg);
+        if (r.os === "other") {
+          if (cfg.liveUrl) {
+            mainBtn.textContent = cfg.liveLabel || "Try in browser";
+            mainBtn.href = cfg.liveUrl;
+          }
+          noteEl.textContent = cfg.mobileNote || "";
+        } else {
+          mainBtn.textContent = r.build.label;
+          mainBtn.href = r.build.url;
+          noteEl.textContent = r.build.note;
+          if (r.os === "mac" && r.chip === "unknown" && r.altIntel) {
+            noteEl.append(" Older Intel Mac? ");
+            const a = document.createElement("a");
+            a.href = r.altIntel.url;
+            a.textContent = "Download the Intel version";
+            noteEl.append(a, ".");
+          }
         }
-        noteEl.textContent = cfg.mobileNote || "";
-      } else {
-        mainBtn.textContent = r.build.label;
-        mainBtn.href = r.build.url;
-        noteEl.textContent = r.build.note;
-        if (r.os === "mac" && r.chip === "unknown" && r.altIntel) {
-          noteEl.append(" Older Intel Mac? ");
-          const a = document.createElement("a");
-          a.href = r.altIntel.url;
-          a.textContent = "Download the Intel version";
-          noteEl.append(a, ".");
-        }
-      }
-      mainBtn.hidden = false;
-      if (otherEl) {
-        otherEl.open = false;
-        const sum = otherEl.querySelector("summary");
-        if (sum) sum.textContent = "Another computer";
-      }
+        mainBtn.hidden = false;
+      });
     })();
   }
 })();
